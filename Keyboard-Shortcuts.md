@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-Supported in the file browser on tablets, Chromebooks, and Android desktop devices with a hardware keyboard:
+Supported in the file browser on tablets, Android Desktop / Googlebook OS, and Chromebooks with a hardware keyboard:
 
 | Shortcut | Action |
 | :--- | :--- |

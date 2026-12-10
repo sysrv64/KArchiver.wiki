@@ -13,5 +13,6 @@ gh attestation verify KArchiver-*-release.apk --repo sysrv64/KArchiver
 
 ## Common Questions
 - **Why does an archive open with a wrong-password prompt?** KArchiver detects wrong or missing passwords across ZIP, 7Z, and RAR and lets you retry inline without restarting the operation.
-- **Why can't Shizuku open `/data/data`?** Standard ADB Shizuku runs as UID `2000` (`shell`), which Android restricts from `/data/data` and `/data/user`. Root access (or root-backed Shizuku) is required for app private data.
+- **Why can't Shizuku or Nightzuku open `/data/data`?** Shell-backed ADB Shizuku and Nightzuku run as UID `2000` (`shell`), which Android SELinux restricts from `/data/data` and `/data/user`. Root access (or root-backed Shizuku / Nightzuku) is required for app-private data.
+- **Root prompt does not appear on Googlebook OS (HSUM)?** Magisk v31.1+ on Headless System User Mode devices uses pre-granted permissions instead of interactive pop-ups. Grant KArchiver access in Magisk's **Superuser** tab before enabling Root mode, or use **Nightzuku** which supports HSUM natively.
 - **How do I reorder or restore drawer tabs?** Drag a tab from its right edge to reorder, long-press a tab to hide it, or long-press an empty space in the drawer to add hidden tabs back.

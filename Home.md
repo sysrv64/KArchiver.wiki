@@ -1,12 +1,12 @@
 # KArchiver Wiki
 
-KArchiver is an offline Android file manager and archive utility built with Jetpack Compose (Material 3 Expressive) and a Rust archive core over JNI.
+KArchiver is an offline Android file manager, archive utility, and integrated text editor built with Jetpack Compose (Material 3 Expressive), a Rust archive core over JNI, and modular companion tools ([karchiver-tools](https://github.com/sysrv64/karchiver-tools)).
 
 ## Pages
 
-- [[Supported-Formats]] — archive formats, compression levels, password & header encryption, in-place editing
-- [[Shizuku-and-Root]] — privileged access setup, capabilities, and boundaries
-- [[Storage-and-Chromebooks]] — SD cards, USB OTG, SAF fallback, tablets, and ChromeOS (`user 10`)
-- [[Keyboard-Shortcuts]] — hardware keyboard navigation and shortcuts for tablets and Chromebooks
-- [[Building-and-Testing]] — building Rust `.so` libs, Android APKs, and running Kotlin / Python / Rust CI suites
-- [[Troubleshooting]] — logs, common issues, and release signature/attestation verification
+- [[Supported-Formats]] — archive formats, compression levels, `7zAES:19` password & header encryption, in-place editing, and the integrated `karchiver-text` editor
+- [[Shizuku-and-Root]] — Nightzuku, Shizuku (`IPrivilegedFS` v5), and Root access setup, HSUM / Googlebook OS notes, capabilities, and boundaries
+- [[Storage-and-Chromebooks]] — SD cards, USB OTG, SAF fallback, tablets, Android Desktop & Googlebook OS (HSUM), and legacy Chromebooks (ChromeOS ARCVM)
+- [[Keyboard-Shortcuts]] — hardware keyboard navigation and shortcuts for tablets, Android Desktop / Googlebook OS, and Chromebooks
+- [[Building-and-Testing]] — building Rust `.so` libs, Android APKs, sibling `karchiver-tools`, JVM / Python / Rust tests, and emulator AndroidTest workflows
+- [[Troubleshooting]] — logs, common issues, HSUM / elevated access notes, and release signature/attestation verification
