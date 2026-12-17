@@ -10,3 +10,5 @@ KArchiver is an offline Android file manager, archive utility, and integrated te
 - [[Keyboard-Shortcuts]] — hardware keyboard navigation and shortcuts for tablets, Android Desktop / Googlebook OS, and Chromebooks
 - [[Building-and-Testing]] — building Rust `.so` libs, Android APKs, sibling `karchiver-tools`, JVM / Python / Rust tests, and emulator AndroidTest workflows
 - [[Troubleshooting]] — logs, common issues, HSUM / elevated access notes, and release signature/attestation verification
+- [[Bridge-Lab-19]] — opt-in debug preview for Downloads ZIPs and read-only ZIP space estimate notes
+- [[Saving-and-Newer-Drafts]] — KArchiver Text save snapshot semantics, multi-window conflicts, and viewport/selection behavior
