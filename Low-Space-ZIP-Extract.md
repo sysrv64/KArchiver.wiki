@@ -1,41 +1,150 @@
-# Low-space ZIP extract (Beta)
+# Low-space extraction
 
-Low-space ZIP extract is built into both debug and release builds of KArchiver and is **disabled by default**. It requires Android 9+ and lets you extract an eligible local ZIP one file at a time, verifying each output before asking whether to permanently shrink the source archive.
+Low-space extraction is an opt-in alternative to normal extraction. It modifies
+the selected source; a successful operation may leave it empty or remove it,
+depending on the caller's options. Ordinary extraction remains the right choice
+when the original must stay intact or when the input is unsupported.
 
-## Enable it
+## Android route
 
-1. Open **Settings → Archive settings → Beta**.
-2. Toggle **Low-space ZIP extract** on.
-3. Read and accept the beta warning dialog.
-4. Tap **Open Low-space ZIP extract** in Settings, or tap **Low-space extract (Beta)** inside the regular ZIP extraction dialog.
+The Extract dialog uses the Kotlin engine and its resumable journal. It
+does not switch to the native engine automatically, and a partial run is not
+retried through another engine. Input and output must share the same
+filesystem/device in the selected storage view: reclaimed space on one volume
+cannot fund another. All output creation and publication run as the app.
 
-## Try it with disposable data
+### Shizuku, Root and document providers
 
-1. Place a disposable copy of a flat ZIP anywhere on internal storage (outside `Android/`). Keep a backup elsewhere. Create a separate empty output subfolder on primary storage.
-2. Choose the existing ZIP with Android Files and permit read/write access. Choosing a ZIP validates it and does not shorten it.
-3. Choose the output folder and select **Extract and verify one file**. KArchiver writes the last member to a uniquely named file, reopens it, and checks its contents. At `VERIFIED`, the original has not been shortened for that member.
-4. Close other apps that may change the ZIP, output folder, or files. **Shrink ZIP** (or **Resume interrupted cut** after an interrupted truncation) shows the size change and the verified member it will remove. Confirm only if you want to make that permanent. Repeat for the rest. At `DONE`, the remaining archive is a valid empty ZIP.
-5. **Close job** forgets the job record and reconciles any persistable document/folder grants acquired by the session without touching grants that already existed beforehand.
+On Android 11 or later, low-space can borrow an authorized, seekable read/write
+descriptor for the **selected existing archive** from Shizuku. The privileged
+process opens, identifies and hands off that file without creating or
+truncating it; the unprivileged app still parses, extracts, journals and
+verifies. Recovery reopens the exact source under the recorded Shizuku UID
+and requires the same device/inode and destination. Binder loss or revoked
+permission stops the transaction rather than substituting another actor.
 
-## If a job is interrupted
+| App mode | Protected source behavior |
+| --- | --- |
+| Shizuku, service UID 2000 or 0 | Uses the existing authorized UserService; permissions and SELinux still apply. |
+| Root | Uses the same already-authorized Shizuku broker **only when its actual service UID is 0**. The standalone `su` transport does not provide a pinned descriptor and is not used for low-space writes. |
+| SAF (`content://`) | `SafLowSpaceArchiveAccess` supports seekable, regular, single-link persisted RW descriptors with `device:inode` verification and `punch_hole` forwarding. Unsupported providers and system/private storage fall back to normal extraction only. |
 
-Return to the same screen without moving the input or outputs, clearing app data, or losing the grants. The process-local UI session survives configuration changes and activity recreation, and pending temporary SAF document-access grants are tracked in an app-private marker and reconciled automatically on the next load.
+The privileged source allowlist covers regular, single-link ZIP, CBZ or TAR
+files under the current user's canonical emulated `Android/data` or
+`Android/obb` app folder. The output must be a directly writable, non-protected
+directory on the same volume, such as public Downloads. No new Android
+permission is requested; enable the existing access mode and authorize
+Shizuku first. Elevated jobs keep the valid empty remainder rather than
+deleting the source. No archive data is parsed in the privileged process.
+The filesystem and SELinux policy may still deny a particular operation.
 
-- `OUTPUT`: resume a matching partial output.
-- `VERIFIED`: the output was verified; a new cut still needs confirmation.
-- `CUT_INTENT`: finish the cut that already started (including recovery of known trailer slices and interrupted truncation syncs). The archive may not open until that step is resolved.
-- If the archive, prior results, or journal no longer match, stop. Do not force a cut or assume that removing the journal restores data. Closing a completed or unfinished job does not undo previous cuts, and partial outputs may remain.
+The legacy `dev.samy.downloads` package and `tests/bridge/` host harness have
+been removed; all Android low-space functionality lives in
+`com.kerneldroid.karchiver.data.lowspace`.
 
-## Limits
+| Input | Android low-space route |
+| --- | --- |
+| Single-volume ZIP / ZIP64, stored or deflated | Eligible when preflight accepts the layout, destination and storage. |
+| Uncompressed TAR | Eligible for the supported regular-file and directory profile. |
+| Compressed TAR (`tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`), multi-volume, solid 7z/RAR | Use normal extraction; no incremental space reclamation. |
 
-- Single-volume flat ZIP with STORE or DEFLATE, 1–4,096 regular members (in original index order), up to ~2 GiB per archive/member (within signed 32-bit offsets), and 16 GiB total decoded output. Filenames up to 255 UTF-8 bytes with common safe punctuation are accepted; common ZIP64 metadata and admitted header variants are supported. No encryption, split archives, nested entries, cloud or SD targets.
-- Android does not grant an exclusive lock. The feature assumes no other writer. It does not guarantee an immediate return of available blocks or recovery from power loss. There must still be room for the next decoded file and private journal.
-- **Check space** in the normal extraction dialog is separate. It is read-only, reserves nothing, and does not grant permission to modify a ZIP.
+For ZIP encryption, both Traditional PKWARE ZipCrypto and WinZip AE-1/AE-2
+(AES-128/192/256) are supported when a password is supplied. Links, conflicting
+paths, and unsupported layouts are not silently substituted.
 
-## Host verification
+The estimate walks entries in physical tail order, accounts for allocated
+output blocks, and uses live available space before writing. The **Space &
+low-space** check inside the Extract dialog now runs `LowSpaceZipEngine.inspect`
+directly (even when the Beta low-space toggle is off), giving full parity for
+ZIP/ZIP64/CBZ/TAR, encrypted entries, comments, extra fields, non-empty
+destination folders, and Shizuku sources while showing both normal and
+low-space estimates side by side. Publication tries an atomic no-replace rename,
+then a hard link, and finally uses an exclusive copy when required. The offer
+shows the separate copy-fallback estimate; on filesystems that need that path,
+another allocation for the current file may be required. It never uses a check
+followed by an overwrite-capable rename.
 
-```sh
-python3 tests/bridge/restart.py
-python3 tests/bridge/interoperability.py
-bash tests/bridge/ui.sh
-```
+Active low-space extraction is listed in **Processes**, with byte progress
+when the total is known, and attaches to `ArchiveService` as a
+`FOREGROUND_SERVICE_DATA_SYNC` foreground service with a wake lock and ongoing
+notification so minimizing the dialog or switching apps keeps the job alive.
+Tap **Minimize** to leave the extraction dialog and open **Processes**.
+The row's **Pause** action (and notification cancel) requests a safe batch
+boundary and remains active until the worker acknowledges it. If Android still
+terminates the process, reopen the archive and use the recovery workflow.
+
+Pause stops at a safe boundary once publication begins. The verified outputs
+are journaled before cutting the source. Resume binds the archive and the
+recorded output directory; an interrupted job must not be directed to the
+current picker selection. If an unreadable or abandoned journal blocks work,
+the dialog can move a copy of it into private quarantine before clearing the
+active marker, with confirmation. That action does not change the archive or
+its outputs. To recover a quarantined job, reopen the same source archive,
+select the saved journal with its recorded destination, and restore it to
+the active slot. This step verifies the evidence without writing to the
+archive or outputs and leaves the quarantined copy intact. Resume is a
+separate action. A corrupt or unverifiable journal is not activated; a
+different inode or storage identity is not accepted by guessing. Before
+truncation, **Restore original archive** can put back the old trailer: it
+verifies the original length, surviving tail and reconstructible archive
+layout, syncs the restored bytes, then clears the active journal. It does not
+touch extracted files. After truncation that rollback is refused; it cannot
+reconstruct bytes that were already released.
+
+After remount/reboot, a provider may report a different file identity. If
+identity cannot be verified, recovery refuses to guess. Do not use the only
+copy of an archive for device smoke tests.
+
+## Native implementation and tests
+
+The Rust module exposes `lowspaceSupportsPunchHole` and `lowspacePunchHoleFd`
+(`fallocate(FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE)`) via JNI to
+`LowSpaceRustBridge` and the `LowSpaceArchiveAccess` implementations
+(`AndroidLowSpaceArchiveAccess` and `SafLowSpaceArchiveAccess`). However, the
+Kotlin engine does **not** punch holes mid-entry without a durable mid-entry
+prefix checkpoint; it relies on verified batch tail truncation.
+
+The Rust single-volume ZIP path retains the parsed index across batches instead
+of reopening a source whose ZIP tail has already been removed. Planning
+accounts for all outputs allocated in a batch before crediting reclaimed
+blocks. Small entries may share a batch; larger entries do not unnecessarily
+wait for another large allocation. A successful retained ZIP remainder is a
+standard empty ZIP; an empty retained TAR contains its two end blocks. Native
+calls without a journal preserve the original rather than doing an untracked
+cut.
+
+Native ZIP recovery has a separately stored original central-directory tail.
+It must not be inferred that every interruption leaves a conventional ZIP
+readable in place. Upstream `flate2`, `bzip2`, `zstd`, `lzma-rust2`, and
+`zesven` do not expose serializable mid-stream decoder state or 7z solid-block
+restart-point slicing with BCJ/BCJ2 filter snapshots. Compressed TAR decoding
+therefore does **not** punch holes in consumed input (decoder read-ahead is not
+durable extraction progress), and solid 7z/RAR archives continue to use normal
+extraction rather than unsafe mid-stream reclamation.
+
+The split reader and DEFLATE window/index utilities are not proof of split
+extraction, decoder restart, or parity with another extractor. Host tests do
+not establish filesystem behavior on Android, power-loss durability, or
+OEM/provider compatibility.
+
+## Focused verification
+
+From the repository root:
+
+- `cd rust && cargo test --locked --test lowspace`
+- `cd rust && cargo clippy --all-targets --locked -- -D warnings`
+- `./gradlew :app:testDebugUnitTest --tests '*LowSpaceZipEngineTest' --tests '*LowSpaceProcessRunnerTest' --tests '*TaskOrderTest'`
+
+Device smoke test, using a disposable archive: extract a nested ZIP via the
+inline low-space card, verify the output and its paths, and interrupt and
+resume with the same destination. Compare both the output bytes and the
+remaining source. Do not test recovery against the only copy of an archive.
+
+For privileged testing, use a disposable ZIP with nested files in an accessible
+app-owned test folder under emulated `Android/data` or `Android/obb`; choose
+public Downloads on that volume. Check that the source shrinks, the output
+hashes match, and the remainder opens. Repeat with Shizuku UID 2000 and
+root-started Shizuku UID 0. Interrupt an operation and verify that a different
+UID is refused on Resume, while the original authorized actor can continue.
+The standalone Root shell and a protected output folder are not part of this
+test route.
