@@ -46,4 +46,4 @@ cd rust && cargo test --release --test perf_bench -- --nocapture
 - Every push to `main` and `dev` compiles `:app:assembleDebugAndroidTest` and runs the functional `AndroidTest` suite on an API 34 `aosp_atd` emulator in `.github/workflows/build.yml`.
 - `.github/workflows/emulator.yml` supports manual runs in two modes:
   - `static` — lightweight cached `aosp_atd` snapshot for fast full-suite verification.
-  - `real` — full `google_apis` Pixel 6 emulator for end-to-end verification and UI screenshot capture (`01_browser.png`, `02_settings.png`, `03_drawer.png`, `04_compress_dialog.png`) into `screenshots/`.
+  - `real` — full `google_apis` Pixel 6 emulator for end-to-end verification and UI screenshot capture (`01_browser.webp`, `02_settings.webp`, `03_drawer.webp`, `04_compress_dialog.webp`, lossless WebP, brand blue `#147EF9`, System UI Demo Mode) into `screenshots/`.
