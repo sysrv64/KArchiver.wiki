@@ -27,7 +27,7 @@ permission stops the transaction rather than substituting another actor.
 | --- | --- |
 | Shizuku, service UID 2000 or 0 | Uses the existing authorized UserService; permissions and SELinux still apply. |
 | Root | Uses the same already-authorized Shizuku broker **only when its actual service UID is 0**. The standalone `su` transport does not provide a pinned descriptor and is not used for low-space writes. |
-| SAF (`content://`) | `SafLowSpaceArchiveAccess` supports seekable, regular, single-link persisted RW descriptors with `device:inode` verification and `punch_hole` forwarding. Unsupported providers and system/private storage fall back to normal extraction only. |
+| SAF (`content://`) | `SafLowSpaceArchiveAccess` exists as an internal helper class for seekable, regular, single-link persisted RW descriptors (with `device:inode` verification and `punch_hole` forwarding), **but it is not yet wired into the Extract dialog UI**. Provider-only paths currently fall back to normal extraction. |
 
 The privileged source allowlist covers regular, single-link ZIP, CBZ or TAR
 files under the current user's canonical emulated `Android/data` or
@@ -98,11 +98,12 @@ copy of an archive for device smoke tests.
 ## Native implementation and tests
 
 The Rust module exposes `lowspaceSupportsPunchHole` and `lowspacePunchHoleFd`
-(`fallocate(FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE)`) via JNI to
-`LowSpaceRustBridge` and the `LowSpaceArchiveAccess` implementations
-(`AndroidLowSpaceArchiveAccess` and `SafLowSpaceArchiveAccess`). However, the
-Kotlin engine does **not** punch holes mid-entry without a durable mid-entry
-prefix checkpoint; it relies on verified batch tail truncation.
+(`fallocate(FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE)`) plus JSON entry points
+(`lowspaceInspectJson`, `lowspaceExtractJson`, `lowspaceRestoreZipJson`) via JNI
+to `LowSpaceRustBridge`. The Android Extract dialog currently calls only
+`lowspaceRenameNoReplace`; the Kotlin engine does **not** punch holes mid-entry
+without a durable mid-entry prefix checkpoint and relies on verified batch tail
+truncation.
 
 The Rust single-volume ZIP path retains the parsed index across batches instead
 of reopening a source whose ZIP tail has already been removed. Planning
