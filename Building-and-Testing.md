@@ -1,7 +1,7 @@
 # Building & Testing from Source
 
 ## Prerequisites
-- JDK 17
+- **JDK 21** (required by Nightzuku SDK `13.2.5`, compiled with Java 21 / class major version `65`)
 - Android SDK (`compileSdk 37.2`, `build-tools 37.0.0`, NDK `28.2+`)
 - Rust toolchain matching `rust/rust-toolchain.toml` (`1.100.1`) with targets `aarch64-linux-android` and `x86_64-linux-android`
 - `cargo-ndk` (`cargo install cargo-ndk --locked`)
@@ -16,10 +16,11 @@ cd rust
 cargo ndk -t arm64-v8a -t x86_64 --platform 26 -o ../app/src/main/jniLibs build --release --lib
 ```
 
-## Build APKs
+## Build APKs & Lint
 ```bash
 ./gradlew :app:assembleDebug -x cargoBuild
 ./gradlew :app:assembleDebugAndroidTest -x cargoBuild
+./gradlew :app:lintDebug -x cargoBuild
 ```
 
 ## Run Local Test Suites
@@ -46,4 +47,4 @@ cd rust && cargo test --release --test perf_bench -- --nocapture
 - Every push to `main` and `dev` compiles `:app:assembleDebugAndroidTest` and runs the functional `AndroidTest` suite on an API 34 `aosp_atd` emulator in `.github/workflows/build.yml`.
 - `.github/workflows/emulator.yml` supports manual runs in two modes:
   - `static` — lightweight cached `aosp_atd` snapshot for fast full-suite verification.
-  - `real` — full `google_apis` Pixel 6 emulator for end-to-end verification and UI screenshot capture (`01_browser.webp`, `02_settings.webp`, `03_drawer.webp`, `04_compress_dialog.webp`, lossless WebP, brand blue `#147EF9`, System UI Demo Mode) into `screenshots/`.
+  - `real` — full `google_apis` Pixel 6 emulator for end-to-end verification and UI screenshot capture (**8 distinct lossless WebP screens**: `01_browser`, `02_settings`, `03_drawer`, `04_compress_dialog`, `05_browser_grid`, `06_extract_dialog`, `07_home`, `08_recents`; brand blue `#147EF9`, System UI Demo Mode). All 8 are uploaded in the `karchiver-screenshots-*` artifact zip; the 4 primary screens (`01`–`04`) are embedded in `README.md`.
